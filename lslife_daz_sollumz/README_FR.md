@@ -1,0 +1,122 @@
+# LS Life — DAZ to Sollumz V5.0.0
+
+Addon Blender pour transformer des meshes DAZ en props statiques GTA V Legacy / FiveM.
+Le moteur V4.1 est conservé comme base. Ce premier build doit être validé
+avec la version réelle de Sollumz de l'utilisateur.
+
+## Installation
+
+1. Installer et activer Sollumz comme d'habitude.
+2. **Edit > Preferences > Add-ons**, menu en haut à droite **Install from Disk…**.
+3. Choisir l'archive ZIP de l'addon, sans la décompresser.
+4. Activer **LS Life - DAZ to Sollumz**.
+5. Dans la vue 3D, appuyer sur **N**, puis ouvrir l'onglet **LS Life**.
+6. Dans **Paths**, vérifier texconv.exe, la bibliothèque DAZ et le dossier de sortie.
+
+Addon Python classique (bl_info) pour Blender 4.3+. Il ne télécharge ni
+n'installe automatiquement Sollumz ou DirectXTex.
+Les réglages sont enregistrés avec la scène Blender.
+
+## Réglages par défaut
+
+| Réglage | Valeur |
+| --- | --- |
+| Output | E:\Blender\DAZ_Sollumz |
+| texconv | C:\Tools\DirectXTex\texconv.exe |
+| DAZ textures | E:\Daz3D\Applications\Data\DAZ 3D\My DAZ 3D Library\Runtime\Textures |
+| Maximum Resolution | 1024 px (peut être réduit, jamais augmenté au-delà dans le panneau) |
+| DDS | BC1 (couleur opaque), BC3 (alpha, normal, specular), mipmaps |
+| Automatic Baking | Activé, Cycles CPU, 8 samples, jusqu'à la limite de résolution |
+| Convert Emission | Activé |
+| Reuse Identical DDS | Activé, octets + espace couleur, uniquement au sein du run |
+| Embedded Textures | Activé |
+| Hide Original Objects | Activé |
+| AO, glass approximation, Height + Normal, fusion matériaux distincts | Désactivés |
+| Freeze Evaluated Mesh, LODs, collisions | Désactivés |
+
+La compression DDS et la réduction de résolution sont avec pertes.
+Le profil RGBA 32-bit évite la compression BC, mais reste quantifié en 8 bits.
+
+## Conversion
+
+Sauvegarder le .blend. Sélectionner uniquement les meshes DAZ (Object Mode).
+Renseigner éventuellement Drawable Name et Material Prefix. Laisser vide pour
+le nom automatique. Cliquer **Analyze Selection** pour un diagnostic rapide en
+lecture seule, puis **Convert to Sollumz**.
+
+Une nouvelle collection contient le Drawable et ses copies High. La géométrie
+et les UV originales sont vérifiées; fichiers et matériaux DAZ ne sont pas
+modifiés. Les originaux sont seulement masqués si l'option est activée.
+Les nouvelles UV/attributs exigés par Sollumz sont ajoutés sur les copies.
+Les DDS et fichiers temporaires texconv sont stockés sur E: par défaut dans
+un dossier horodaté. Le rapport est accessible avec **Report** et les fichiers
+avec **DDS Folder**.
+
+Les fichiers DDS de diagnostic sont conservés si un run échoue; les nouvelles
+données Blender sont supprimées. Les anciennes conversions demeurent intactes.
+Ctrl+Z ne supprime pas les fichiers écrits sur disque. Ne pas supprimer les DDS
+externes tant que le .blend ou un export les utilise.
+
+## Matériaux
+
+- Diffuse, normal, specular, alpha/opacity : voies V4.1 avec noms courts.
+- Metallic/roughness : estimation de specular et correction optionnelle de
+  la diffuse, pas de reproduction PBR physique exacte. La formule V4 reste
+  la base pour les matériaux directs.
+- Graphe complexe Principled : baking des entrées liées par Cycles sur une
+  scène et des copies temporaires, dans une UV existante. Les autres faces
+  utilisent une image temporaire distincte, sans supprimer la géométrie.
+- Émission : couleur/strength, directe ou évaluée par baking. Un DDS couleur
+  normalisé est généré (suffixe _e.dds, ou référence réutilisée si identique),
+  avec multiplicateur HDR indiqué au rapport. L'addon ne sélectionne que les
+  shaders génériques annoncés par l'API Sollumz et compatibles avec les
+  samplers nécessaires. Si le shader est incompatible ou qu'aucun sampler
+  dédié n'existe pour une émission indépendante de la diffuse, le DDS est
+  fourni séparément et la diffuse originale est préservée. L'effet lumineux
+  doit alors être finalisé dans Sollumz; il ne sera pas automatiquement
+  visible en jeu. Les shaders GTA qui utilisent la diffuse comme émission
+  sont employés uniquement si la source est proportionnelle à cette diffuse.
+- Opacité : détection de masque quasi-binaire; alpha blend en secours si
+  le cutout automatique est indisponible. Modes manuels également proposés.
+- AO : multiplication en espace linéaire de la diffuse lorsque la seule
+  carte AO nommée utilise la même UV (option désactivée par défaut).
+- Verre : option de transparence alpha approximative pour transmission
+  uniforme, sans réfraction ni réflexion physique. Transmission texturée
+  et BSDF complexes non universellement pris en charge.
+- Height + Normal : approximation optionnelle; priorité à la normale DAZ
+  par défaut. Inversion Green optionnelle.
+- Les DDS entièrement identiques peuvent être partagés; les matériaux
+  équivalents selon les références et paramètres sont fusionnables sur
+  demande, sans réordonner les slots.
+
+## Limites / options expérimentales
+
+- Props statiques uniquement, pas de péd riggé, de morph animé ni de fragment
+  physique/arme fonctionnelle.
+- Baking Principled direct à Material Output; pas de conversion universelle
+  d'un mélange de BSDF, de volumes, de l'UDIM ou d'une surface sans UV.
+  Les UV superposées, les coordonnées dépendantes de la scène et certains
+  groupes/procédures peuvent créer des artefacts; contrôler visuellement.
+  Une image manquante doit être reliée dans Blender avant baking.
+- LOD Medium/Low décimés sur des copies (High intact). Réglage ratio à contrôler.
+- Collision expérimentale : boîtes englobantes converties à l'aide de l'API
+  Sollumz présente; vérifier flags, material et forme dans CodeWalker/FiveM.
+- Pas d'export automatique YDR, YTD, YTYP ou YBN. Utiliser les outils Sollumz.
+  Avec textures externes, créer les YTD correspondants et assigner le YTYP.
+- Le comportement visuel de GTA et les formats/shaders compatibles dépendent
+  de la version effective de Sollumz et du moteur de jeu; réexaminer les
+  avertissements du rapport.
+- Le baking CPU peut prendre du temps sur de gros props. Le panneau peut
+  être bloqué pendant l'opération; il ne prétend pas afficher un progrès
+  exact.
+
+## Vérification de cette version
+
+Tests locaux exécutés dans Blender 4.3.2 : installation/activation de l'addon,
+scènes et matériaux de test, baking réel Cycles (couleur, HDR émission,
+normale et plusieurs slots), géométrie/UV, répétition des conversions,
+lecture de DDS via Blender, déduplication, transparence, rapports et rollback.
+Sollumz et texconv Windows ont été simulés pour les tests d'intégration;
+l'export YDR/YTD et la collision réelle dans GTA/FiveM n'ont pas été testés.
+La configuration Blender 5.3.1 / Sollumz 2.9.1 doit donc être validée sur un
+prop d'essai avant usage dans le projet principal.

@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+tests/output/
+tests/install_user/
+*.blend
+*.blend1
+*.dds
+*.log
+dist/
+.DS_Store
+Thumbs.db

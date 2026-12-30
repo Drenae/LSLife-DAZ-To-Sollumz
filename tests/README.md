@@ -1,0 +1,17 @@
+# Tests d'intégration
+
+Exécuter depuis la racine du dépôt, sur Linux, avec Blender 4.3+ et Python 3 muni de Pillow (prise en charge des DDS BC1/BC3). Le simulateur texconv fourni est uniquement un outil de test : il n'est pas destiné à convertir les textures en production.
+
+- `blender -b -t 2 -P tests/bake_probe.py`
+- `blender -b -t 2 -P tests/run_v5.py`
+- `blender -b -t 2 -P tests/run_v5_geometry.py`
+- `blender -b -t 2 -P tests/run_v5_legacy.py`
+
+Test d'installation du ZIP dans un profil de test (n'altère pas les préférences normales) :
+
+```sh
+mkdir -p tests/install_user/config tests/install_user/scripts
+BLENDER_USER_CONFIG="$PWD/tests/install_user/config" BLENDER_USER_SCRIPTS="$PWD/tests/install_user/scripts" blender -b -t 2 -P tests/install_v5.py
+```
+
+Tous les meshes, images et matériaux de test sont générés par Python. Les tests utilisent Blender et Cycles réels, et simulent les API spécifiques Sollumz / Windows texconv. Le test de rollback comporte volontairement une exception de collision ; le résultat attendu est ROLLBACK PASS.
