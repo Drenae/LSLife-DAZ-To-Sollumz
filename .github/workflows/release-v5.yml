@@ -1,0 +1,56 @@
+name: Publish v5.0.0
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-v5.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-v5-0-0
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the original validated archive
+        run: |
+          echo 'aea6db448e019139d9cd70c15d2b782f54f934ce5104b0019ca93d83498ec2f0  release/LSLife_DAZ_to_Sollumz_V5_0.zip' | sha256sum --check
+      - name: Publish the first release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v5.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v5.0.0 already exists; no changes made."
+            exit 0
+          fi
+          cat > /tmp/lslife-release-notes.md <<'NOTES'
+          Première version officielle de LS Life — DAZ to Sollumz, addon Blender pour la conversion de props DAZ en assets GTA V / FiveM.
+
+          ### Fonctionnalités
+          - Panneau LS Life et analyse des objets sélectionnés.
+          - Textures DDS BC1/BC3, maximum 1024 px, noms courts et déduplication.
+          - Baking Cycles des matériaux complexes, gestion de l'émission et de la transparence selon les shaders disponibles.
+          - Options AO, LOD et collisions ; contrôle de géométrie et UV, copie de travail et rollback.
+          - Documentation, scripts historiques et tests dans le dépôt.
+
+          ### Installation
+          Télécharger **LSLife_DAZ_to_Sollumz_V5_0.zip** ci-dessous, puis Blender > Edit > Preferences > Add-ons > Install from Disk. Activer l'addon. Sollumz et DirectXTex (texconv) sont requis pour la conversion complète.
+
+          Ne pas utiliser l'archive automatique « Source code » pour installer l'addon.
+
+          Tests locaux avec Blender 4.3.2 et Cycles (Sollumz et texconv simulés) ; validation utilisateur sur ses props. Les options de collisions/LOD et le rendu final restent à contrôler dans le jeu.
+          NOTES
+          gh release create v5.0.0 release/LSLife_DAZ_to_Sollumz_V5_0.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LS Life — DAZ to Sollumz V5.0.0" --notes-file /tmp/lslife-release-notes.md
