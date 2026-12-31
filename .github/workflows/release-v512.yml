@@ -1,0 +1,56 @@
+name: Publish v5.1.2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-v512.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-v5-1-2
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the tested archive
+        run: |
+          echo '89e94b339c25dd948a1d228032d43cd8c199434fd9744e119493c4446a13d858  release/LSLife_DAZ_to_Sollumz_V5_1_2.zip' | sha256sum --check
+      - name: Publish the validated materials fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v5.1.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v5.1.2 already exists; no changes made."
+            exit 0
+          fi
+          cat > /tmp/lslife-v512-notes.md <<'NOTES'
+          ## Mode Statue : correction des matériaux DAZ
+          - DAZ Toon Diffuse, Toon Glossy, Toon Light, Top Coat et Transparent : adaptation sur des copies temporaires, sans modifier les sources.
+          - Textures directes, constantes, relief et opacité conservés ; baking sélectif des expressions complexes.
+          - Masques alpha et transparence intégrale ; rapport complet des erreurs de matériaux.
+          - 15 meshes indépendants sous un seul Drawable ; pose actuelle figée.
+          - Réglages habituels conservés : DDS BC1/BC3, maximum 1024 px, sortie configurable.
+
+          ## Validation
+          Le correctif intégré à cette release a été validé par le propriétaire sur son personnage à 15 meshes et 23 matériaux dans Blender 5.3.1 / Sollumz 2.9.1. Tests locaux Blender 4.3.2 : conversion de graphes synthétiques, pixels alpha, régressions et mise à jour du ZIP depuis V5.1.1 avec correctif de session déjà chargé. Les API Sollumz et texconv sont simulées dans les tests locaux.
+
+          Les shaders Toon/Top Coat demeurent des approximations des effets DAZ pour GTA Legacy. Export YDR et rendu en jeu restent à vérifier.
+
+          ## Installation
+          Sauvegarder le projet, puis installer le ZIP ci-dessous à la place de la V5.1.1. Fermer et relancer Blender pour repartir d'une session propre. Le correctif de session n'est plus nécessaire. Si votre conversion est déjà terminée, aucune reconversion n'est requise.
+          NOTES
+          gh release create v5.1.2 release/LSLife_DAZ_to_Sollumz_V5_1_2.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LS Life — DAZ to Sollumz V5.1.2 — Mode Statue" --notes-file /tmp/lslife-v512-notes.md --latest

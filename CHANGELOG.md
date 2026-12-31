@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.1.2 — 2026-12-31
+
+- Adaptation des surfaces DAZ Toon Diffuse, Toon Glossy, Toon Light, Top Coat et Transparent, sans modifier les groupes et matériaux sources.
+- Conservation des textures directes, des constantes, du relief et de l’opacité ; baking ciblé des expressions complexes uniquement. Les effets de lumière Toon et les couches Fresnel DAZ sont approchés par les shaders GTA.
+- Transparent intégral et Mix Shader avec branche Transparent : alpha conservé ; surfaces non reconnues signalées sans approximation silencieuse.
+- Analyse de tous les slots et rapport complet des erreurs au lieu de s’arrêter à la première.
+- Tests de régression et test du correctif de session sur les graphes de 23 matériaux avec des textures synthétiques. Conversion du personnage de 15 meshes confirmée par le propriétaire sous Blender 5.3.1 / Sollumz 2.9.1. Export et jeu non encore validés.
+
 ## 5.1.1 — 2026-12-31
 
 - Correction du cache des sous-modules Python lors de l’installation d’une mise à jour sans redémarrage : Blender pouvait afficher la V5.1 tout en exécutant le moteur V5.0.

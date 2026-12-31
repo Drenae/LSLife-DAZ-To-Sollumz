@@ -38,7 +38,7 @@ import hashlib
 from . import advanced, geometry, selection
 from mathutils import Matrix
 
-ENGINE_VERSION = (5, 1, 1)
+ENGINE_VERSION = (5, 1, 2)
 
 # ========================= REGLAGES =========================
 TEXCONV = Path(r"C:\Tools\DirectXTex\texconv.exe")
@@ -768,7 +768,7 @@ def diffuse_map(plan,name,out):
         if alpha:
             if not (base and src_image(alpha)==src_image(base) and alpha[1]=="Alpha"):
                 p[:,:,3]=resize(channel(alpha),size)
-        elif not base:
+        elif not base or plan.get("explicit_alpha"):
             p[:,:,3]=1
         p[:,:,3]*=plan["alpha"]
     else:
@@ -914,7 +914,7 @@ def build_material(plan,prefix,out,sm):
     maps=plan["maps"]
     diffuse,trans=diffuse_map(plan,prefix+"_d",out)
     need_normal=bool("normal" in maps or "height" in maps)
-    need_spec=bool(any(k in maps for k in ("spec","metal","rough","gloss")) or plan["metal"]>0.001)
+    need_spec=bool(any(k in maps for k in ("spec","metal","rough","gloss")) or plan["metal"]>0.001 or plan.get("force_spec"))
     base="normal_spec" if need_spec else ("normal" if need_normal else "default")
     if trans:
         suffix="_cutout" if plan["alpha_mode"]=="CUTOUT" else "_alpha"
@@ -1194,7 +1194,7 @@ def main():
     depsgraph=bpy.context.evaluated_depsgraph_get()
     parent=None
     try:
-        say(f"DAZ vers Sollumz V5.1.1 | Prop : {name} | {len(meshes)} mesh(es) | {DDS_MODE} | taille max = {MAX_TEXTURE_SIZE or 'native'}")
+        say(f"DAZ vers Sollumz V5.1.2 | Prop : {name} | {len(meshes)} mesh(es) | {DDS_MODE} | taille max = {MAX_TEXTURE_SIZE or 'native'}")
         if sources.statue:
             say("Mode Statue/Groupe : pose actuelle figée, meshes distincts, aucun rig ni animation exportés.")
             for skipped,reason in sources.skipped:
@@ -1208,14 +1208,29 @@ def main():
             mesh,materials,world=choose_mesh(source,depsgraph,source in sources.grouped_meshes)
             snapshots.append((source,mesh,materials,world))
         tasks=[]
-        # Analyse complete avant de creer le Drawable.
+        material_errors=[]
+        # Check ALL materials, even if an earlier surface fails. No Drawable until
+        # every material is ready; full failure list remains in conversion_log.txt.
         for source,mesh,materials,world in snapshots:
-            plans=[advanced.inspect(sys.modules[__name__],mat,mesh,source,i) for i,mat in enumerate(materials)]
-            for plan in plans:
-                say(f"{source.name} / {plan['label']}: " + ", ".join(f"{r}={src_image(p).name}" for r,p in plan["maps"].items()))
-                for pair in plan["maps"].values():
-                    image_shape(pair)
-            tasks.append((source,mesh,plans,mesh_fingerprint(mesh),world))
+            plans=[]
+            for i,mat in enumerate(materials):
+                try:
+                    plan=advanced.inspect(sys.modules[__name__],mat,mesh,source,i)
+                    say(f"{source.name} / {plan['label']}: " + ", ".join(f"{r}={src_image(p).name}" for r,p in plan["maps"].items()))
+                    for pair in plan["maps"].values():
+                        image_shape(pair)
+                    plans.append(plan)
+                except Exception as exc:
+                    message=f"{source.name} / {mat.name if mat else 'sans matériau'} (slot {i}): {exc}"
+                    material_errors.append(message)
+                    say("ERREUR MATERIAU : "+message)
+            if len(plans)==len(materials):
+                tasks.append((source,mesh,plans,mesh_fingerprint(mesh),world))
+        if material_errors:
+            # Keep original error details in message for single-material callers.
+            if len(material_errors)==1:
+                raise RuntimeError(material_errors[0])
+            raise RuntimeError(f"{len(material_errors)} matériaux en erreur. Consulter Report pour la liste complète. Premier : {material_errors[0]}")
         col=bpy.data.collections.new(name+"_SOLLUMZ")
         CREATED_COLLECTIONS.append(col)
         bpy.context.scene.collection.children.link(col)
@@ -1257,7 +1272,7 @@ def main():
             gmods=[]
             for plan in plans:
                 signature=(None if DEDUP_MATS else plan["label"],tuple((k,src_image(v).as_pointer(),v[1]) for k,v in sorted(plan["maps"].items())),
-                           plan["color"],plan["metal"],plan["rough"],plan["spec"],plan["alpha"],plan["alpha_mode"],bool(plan.get("auto_cutout")),plan["uv"],
+                           plan["color"],plan["metal"],plan["rough"],plan["spec"],plan["alpha"],plan["alpha_mode"],bool(plan.get("auto_cutout")),bool(plan.get("explicit_alpha")),bool(plan.get("force_spec")),plan["uv"],
                            (hashlib.sha256(plan["emission"]["rgb"].tobytes()).digest(),plan["emission"]["mult"],plan["emission"]["same_base"],plan["emission"]["shared_mult"]) if plan.get("emission") else None)
                 if signature not in model_cache:
                     prefix=allocate_material_name(name_asset,plan["label"],occupied_mats,occupied_imgs)

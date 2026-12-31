@@ -3,7 +3,7 @@
 bl_info = {
     "name": "LS Life - DAZ to Sollumz",
     "author": "LS Life",
-    "version": (5, 1, 1),
+    "version": (5, 1, 2),
     "blender": (4, 3, 0),
     "location": "View3D > Sidebar > LS Life",
     "description": "Conversion DAZ vers Sollumz : DDS, shaders, statues, baking et options LOD/collision",
@@ -22,7 +22,7 @@ from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, Po
 # this also repairs a fresh parent import with stale cached submodules.
 def _load_components():
     importlib.invalidate_caches()
-    for name in ("baking", "geometry", "selection", "advanced", "core"):
+    for name in ("baking", "geometry", "selection", "surface", "advanced", "core"):
         qualified = f"{__name__}.{name}"
         cached = sys.modules.get(qualified)
         module = importlib.reload(cached) if cached is not None else importlib.import_module("." + name, __name__)
@@ -130,7 +130,7 @@ class LSLIFE_OT_analyze(bpy.types.Operator):
         if not meshes:
             self.report({'WARNING'},"Sélectionner un mesh, une armature ou un groupe DAZ.")
             return {'CANCELLED'}
-        lines=["LS Life V5.1.1 — Analyse (lecture seule)"]
+        lines=["LS Life V5.1.2 — Analyse (lecture seule)"]
         if sources.statue:
             lines.append("Mode Statue / Groupe : pose actuelle et modifiers visibles figés sur copies séparées.")
             lines.extend(f"  Ignoré : {name} ({reason})" for name,reason in sources.skipped)

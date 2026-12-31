@@ -25,3 +25,7 @@ BLENDER_USER_CONFIG="$PWD/tests/upgrade_user/config" BLENDER_USER_SCRIPTS="$PWD/
 ```
 
 Le test installe les ZIP historiques V5.0.0 et V5.1.0 puis V5.1.1 dans ce même processus Blender, et lance Analyze Selection et Convert to Sollumz sur une armature de 15 pièces synthétiques. Ne pas exécuter dans le profil Blender de production.
+
+V5.1.2 : `blender -b -t 2 --python-exit-code 1 -P tests/run_v512_materials.py` teste les groupes de surface reconnus, masques alpha, 15 pièces séparées, sources intactes et rapport de plusieurs erreurs sur des graphes de test synthétiques. Les données du personnage utilisé pour la validation privée ne sont pas incluses.
+
+Installation ZIP V5.1.1 → V5.1.2 dans le même processus, avec un profil isolé : `BLENDER_USER_CONFIG="$PWD/tests/upgrade_user/config" BLENDER_USER_SCRIPTS="$PWD/tests/upgrade_user/scripts" blender -b -t 2 --python-exit-code 1 -P tests/run_v512_install.py`.

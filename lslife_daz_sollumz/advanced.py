@@ -1,7 +1,7 @@
 """Material conversion extensions; conservative fallback when fidelity is uncertain."""
 import bpy
 import numpy as np
-from . import baking
+from . import baking, surface
 
 
 def active_emission(bs):
@@ -134,8 +134,83 @@ def emission_info(core,mat,mesh,source,slot,plan,bs):
         return None
 
 
+def adapted_plan(core,mat,mesh,source,slot,bs):
+    """Retain direct maps and constants. Bake only actual scalar/color expressions.
+    Ignore disconnected images in the translated copy (e.g. coat maps).
+    """
+    uv=baking.target_uv(mesh)
+    def value(key,default):
+        sock=bs.inputs.get(key)
+        return sock.default_value if sock is not None else default
+    plan=dict(maps={},uv=uv,color=tuple(value("Base Color",(.8,.8,.8,1))),
+              metal=float(value("Metallic",0)),rough=float(value("Roughness",.5)),
+              spec=float(value("Specular IOR Level",.5)),alpha=float(value("Alpha",1)),
+              label=mat.name,alpha_mode=core.ALPHA_MODE)
+    def direct_map(sock):
+        if sock is None or not sock.is_linked:
+            return None
+        pair=core.direct(sock)
+        if pair:
+            try:
+                if core.uv_for_node(pair[0],mesh)==uv and uv:
+                    return pair
+            except RuntimeError:
+                pass
+        return None
+    def bake(role):
+        if not core.AUTO_BAKE:
+            raise RuntimeError(f"{mat.name}: canal {role} complexe ; activer Automatic Baking.")
+        return bake_map(core,source,mesh,mat,slot,role)[0]
+    for role,name in (("color","Base Color"),("metal","Metallic"),("rough","Roughness"),
+                      ("spec","Specular IOR Level"),("alpha","Alpha")):
+        inp=bs.inputs.get(name)
+        if inp is None or not inp.is_linked:
+            continue
+        pair=direct_map(inp)
+        # One direct image is retained as-is; complex expression actually baked.
+        plan["maps"][role]=pair if pair else bake(role)
+        if role=="alpha":
+            plan["alpha"]=1.
+    normal=bs.inputs.get("Normal")
+    if normal and normal.is_linked:
+        n=surface.origin(normal)
+        # Preserve existing normal/height maps, exactly as with ordinary props.
+        # Unknown procedural / layered relief is evaluated through Cycles.
+        height=normal_pair=None
+        needs_normal_bake=False
+        if n and n.node.type=="BUMP":
+            bump=n.node
+            height=direct_map(bump.inputs.get("Height"))
+            if not height: needs_normal_bake=True
+            n=surface.origin(bump.inputs.get("Normal"))
+        if n is not None:
+            if n.node.type=="NORMAL_MAP" and n.node.space=="TANGENT":
+                normal_pair=direct_map(n.node.inputs.get("Color"))
+                if not normal_pair: needs_normal_bake=True
+                if n.node.uv_map and n.node.uv_map!=uv: needs_normal_bake=True
+                strength=n.node.inputs.get("Strength")
+                if strength and (strength.is_linked or abs(strength.default_value-1)>1e-6): needs_normal_bake=True
+            else:
+                needs_normal_bake=True
+        if needs_normal_bake or not (height or normal_pair):
+            plan["maps"]["normal"]=bake("normal")
+        else:
+            if height: plan["maps"]["height"]=height
+            if normal_pair: plan["maps"]["normal"]=normal_pair
+            if height and normal_pair and not core.HEIGHT_WITH_NORMAL:
+                core.warn(f"{mat.name}: normal existante prioritaire ; Height conservée dans la source.")
+    # Constant transparency must override any unused texture alpha.
+    plan["explicit_alpha"]=True
+    plan["force_spec"]=plan["spec"]>.001
+    return plan
+
+
 def inspect(core,mat,mesh,source,slot):
+    original=mat
+    mat,adapted=surface.normalize(core,mat)
     bs=baking.principled(mat)
+    if adapted and not bs:
+        raise RuntimeError(f"{original.name}: traduction de surface incomplète.")
     if bs and core.AUTO_BAKE and used_slot(mesh,slot):
         # V4.1 takes normal/bump images directly; detect truly procedural
         # branches without forcing a bake of every ordinary DAZ material.
@@ -144,14 +219,19 @@ def inspect(core,mat,mesh,source,slot):
     else:
         need_bake=False
     try:
-        if need_bake:
+        if adapted:
+            plan=adapted_plan(core,mat,mesh,source,slot,bs)
+        elif need_bake:
             raise RuntimeError("Normal complexe : baking requis.")
-        plan=core.inspect_material(mat,mesh)
+        else:
+            plan=core.inspect_material(mat,mesh)
     except RuntimeError as err:
-        if not (core.AUTO_BAKE and bs and ("bak" in str(err).lower() or "procedural" in str(err).lower())):
+        if adapted or not (core.AUTO_BAKE and bs and ("bak" in str(err).lower() or "procedural" in str(err).lower())):
             raise
         core.say(f"  {mat.name}: {err} -> baking automatique.")
         plan=simple_baked_plan(core,mat,mesh,source,slot,bs)
+    if original:
+        plan["label"]=original.name
     if mat and core.APPLY_AO and mat.node_tree:
         matches=[n for n in core.all_image_nodes(mat.node_tree)
                  if core.role_from_name(n)=="ao"]

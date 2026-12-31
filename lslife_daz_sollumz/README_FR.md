@@ -1,4 +1,4 @@
-# LS Life — DAZ to Sollumz V5.1.1
+# LS Life — DAZ to Sollumz V5.1.2
 
 Addon Blender pour transformer des meshes DAZ en props statiques GTA V Legacy / FiveM.
 Le moteur V4.1 est conservé comme base. Ce premier build doit être validé
@@ -13,7 +13,7 @@ avec la version réelle de Sollumz de l'utilisateur.
 5. Dans la vue 3D, appuyer sur **N**, puis ouvrir l'onglet **LS Life**.
 6. Dans **Paths**, vérifier texconv.exe, la bibliothèque DAZ et le dossier de sortie.
 
-Après mise à jour depuis une ancienne version, vérifier la version affichée dans le panneau. En cas de moteur ancien encore chargé, sauvegarder le .blend et fermer complètement Blender avant de le relancer. La V5.1.1 recharge les sous-modules internes lors du chargement du package.
+Après mise à jour depuis une ancienne version, vérifier la version affichée dans le panneau. En cas de moteur ancien encore chargé, sauvegarder le .blend et fermer complètement Blender avant de le relancer. La V5.1.2 recharge les sous-modules internes lors du chargement du package.
 
 Addon Python classique (bl_info) pour Blender 4.3+. Il ne télécharge ni
 n'installe automatiquement Sollumz ou DirectXTex.
@@ -90,6 +90,15 @@ Le mode Statue ne produit pas un ped animé : le Drawable ne contient ni rig ni 
 
 ## Matériaux
 
+- V5.1.2 : les groupes DAZ Toon Diffuse/Glossy/Light, Top Coat et Transparent
+  reconnus sont traduits sur des matériaux temporaires. Les textures directes
+  et les valeurs constantes sont conservées ; les expressions requises seules
+  sont bakées. Les effets d’éclairage Toon, Shader to RGB et la couche Fresnel
+  ne peuvent pas être reproduits à l’identique dans GTA V Legacy.
+- Transparent intégral et Mix Shader transparent : alpha conservé. Les shaders
+  arbitraires non reconnus restent signalés par le rapport. Tous les slots sont
+  analysés avant de créer le Drawable ; plusieurs erreurs sont listées ensemble.
+
 - Diffuse, normal, specular, alpha/opacity : voies V4.1 avec noms courts.
 - Metallic/roughness : estimation de specular et correction optionnelle de
   la diffuse, pas de reproduction PBR physique exacte. La formule V4 reste
@@ -124,7 +133,7 @@ Le mode Statue ne produit pas un ped animé : le Drawable ne contient ni rig ni 
 
 - Props statiques uniquement, pas de péd riggé, de morph animé ni de fragment
   physique/arme fonctionnelle.
-- Baking Principled direct à Material Output; pas de conversion universelle
+- Baking Principled direct ou après adaptation des groupes reconnus ; pas de conversion universelle
   d'un mélange de BSDF, de volumes, de l'UDIM ou d'une surface sans UV.
   Les UV superposées, les coordonnées dépendantes de la scène et certains
   groupes/procédures peuvent créer des artefacts; contrôler visuellement.
@@ -149,5 +158,6 @@ normale et plusieurs slots), géométrie/UV, répétition des conversions,
 lecture de DDS via Blender, déduplication, transparence, rapports et rollback.
 Sollumz et texconv Windows ont été simulés pour les tests d'intégration;
 l'export YDR/YTD et la collision réelle dans GTA/FiveM n'ont pas été testés.
-La configuration Blender 5.3.1 / Sollumz 2.9.1 doit donc être validée sur un
-prop d'essai avant usage dans le projet principal.
+Le propriétaire a validé le correctif de session V5.1.2 sur un personnage de
+15 meshes dans Blender 5.3.1 / Sollumz 2.9.1. L’export et le rendu en jeu
+restent à contrôler. Les données privées du personnage ne sont pas distribuées.
