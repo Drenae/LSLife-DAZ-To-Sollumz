@@ -38,6 +38,8 @@ import hashlib
 from . import advanced, geometry, selection
 from mathutils import Matrix
 
+ENGINE_VERSION = (5, 1, 1)
+
 # ========================= REGLAGES =========================
 TEXCONV = Path(r"C:\Tools\DirectXTex\texconv.exe")
 OUTPUT_ROOT = Path(r"E:\Blender\DAZ_Sollumz")
@@ -1192,7 +1194,7 @@ def main():
     depsgraph=bpy.context.evaluated_depsgraph_get()
     parent=None
     try:
-        say(f"DAZ vers Sollumz V5.1 | Prop : {name} | {len(meshes)} mesh(es) | {DDS_MODE} | taille max = {MAX_TEXTURE_SIZE or 'native'}")
+        say(f"DAZ vers Sollumz V5.1.1 | Prop : {name} | {len(meshes)} mesh(es) | {DDS_MODE} | taille max = {MAX_TEXTURE_SIZE or 'native'}")
         if sources.statue:
             say("Mode Statue/Groupe : pose actuelle figée, meshes distincts, aucun rig ni animation exportés.")
             for skipped,reason in sources.skipped:

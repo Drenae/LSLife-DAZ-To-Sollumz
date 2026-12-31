@@ -1,4 +1,4 @@
-# LS Life — DAZ to Sollumz V5.1.0
+# LS Life — DAZ to Sollumz V5.1.1
 
 Addon Blender pour transformer des meshes DAZ en props statiques GTA V Legacy / FiveM.
 Le moteur V4.1 est conservé comme base. Ce premier build doit être validé
@@ -12,6 +12,8 @@ avec la version réelle de Sollumz de l'utilisateur.
 4. Activer **LS Life - DAZ to Sollumz**.
 5. Dans la vue 3D, appuyer sur **N**, puis ouvrir l'onglet **LS Life**.
 6. Dans **Paths**, vérifier texconv.exe, la bibliothèque DAZ et le dossier de sortie.
+
+Après mise à jour depuis une ancienne version, vérifier la version affichée dans le panneau. En cas de moteur ancien encore chargé, sauvegarder le .blend et fermer complètement Blender avant de le relancer. La V5.1.1 recharge les sous-modules internes lors du chargement du package.
 
 Addon Python classique (bl_info) pour Blender 4.3+. Il ne télécharge ni
 n'installe automatiquement Sollumz ou DirectXTex.

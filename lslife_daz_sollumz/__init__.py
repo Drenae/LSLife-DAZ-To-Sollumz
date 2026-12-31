@@ -3,7 +3,7 @@
 bl_info = {
     "name": "LS Life - DAZ to Sollumz",
     "author": "LS Life",
-    "version": (5, 1, 0),
+    "version": (5, 1, 1),
     "blender": (4, 3, 0),
     "location": "View3D > Sidebar > LS Life",
     "description": "Conversion DAZ vers Sollumz : DDS, shaders, statues, baking et options LOD/collision",
@@ -12,9 +12,32 @@ bl_info = {
 
 import bpy
 import traceback
+import importlib
+import sys
 from pathlib import Path
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
-from . import core, baking, advanced, selection
+# Blender reloads the package entry point when a ZIP is overwritten, but
+# leaves previously imported submodules cached in sys.modules (even after
+# addon_disable). Reload dependencies first, then the conversion engine;
+# this also repairs a fresh parent import with stale cached submodules.
+def _load_components():
+    importlib.invalidate_caches()
+    for name in ("baking", "geometry", "selection", "advanced", "core"):
+        qualified = f"{__name__}.{name}"
+        cached = sys.modules.get(qualified)
+        module = importlib.reload(cached) if cached is not None else importlib.import_module("." + name, __name__)
+        globals()[name] = module
+
+
+_load_components()
+
+
+def _engine_error():
+    version = getattr(core, "ENGINE_VERSION", None)
+    if version != bl_info["version"]:
+        return ("Moteur de conversion d'une ancienne version encore en mémoire. "
+                "Fermer complètement Blender puis le relancer après la mise à jour.")
+    return None
 
 
 class LSLIFE_PG_settings(bpy.types.PropertyGroup):
@@ -97,13 +120,17 @@ class LSLIFE_OT_analyze(bpy.types.Operator):
 
     def execute(self,context):
         s=context.scene.lslife_daz_settings
+        if error := _engine_error():
+            s.last_status=error
+            self.report({'ERROR'},error)
+            return {'CANCELLED'}
         bind_settings(s)
         sources=selection.collect(context)
         meshes=sources.meshes
         if not meshes:
             self.report({'WARNING'},"Sélectionner un mesh, une armature ou un groupe DAZ.")
             return {'CANCELLED'}
-        lines=["LS Life V5.1 — Analyse (lecture seule)"]
+        lines=["LS Life V5.1.1 — Analyse (lecture seule)"]
         if sources.statue:
             lines.append("Mode Statue / Groupe : pose actuelle et modifiers visibles figés sur copies séparées.")
             lines.extend(f"  Ignoré : {name} ({reason})" for name,reason in sources.skipped)
@@ -161,6 +188,10 @@ class LSLIFE_OT_convert(bpy.types.Operator):
 
     def execute(self,context):
         s=context.scene.lslife_daz_settings
+        if error := _engine_error():
+            s.last_status=error
+            self.report({'ERROR'},error)
+            return {'CANCELLED'}
         if not s.output_dir.strip() or not s.texconv.strip():
             self.report({'ERROR'},"Renseigner le dossier de sortie et texconv.exe.")
             return {'CANCELLED'}
@@ -215,6 +246,10 @@ class LSLIFE_PT_main(bpy.types.Panel):
     def draw(self,context):
         l=self.layout; s=context.scene.lslife_daz_settings
         l.label(text="Static props • GTA V / FiveM",icon='OBJECT_DATA')
+        version=".".join(map(str,bl_info["version"]))
+        l.label(text=f"Version {version}")
+        if _engine_error():
+            l.label(text="Restart Blender to reload engine",icon='ERROR')
         sources=selection.collect(context)
         n=len(sources.meshes)
         l.label(text=f"{n} mesh(es) detected" if sources.statue else f"{n} mesh(es) selected")

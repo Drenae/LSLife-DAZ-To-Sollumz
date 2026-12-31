@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.1.1 — 2026-12-31
+
+- Correction du cache des sous-modules Python lors de l’installation d’une mise à jour sans redémarrage : Blender pouvait afficher la V5.1 tout en exécutant le moteur V5.0.
+- Rechargement des dépendances internes avant le moteur et garde de cohérence entre versions du panneau et du moteur.
+- Version affichée dans le panneau et dans le rapport de conversion.
+- Test de mise à jour dans la même session, V5.0.0 → V5.1.0 → V5.1.1, puis conversion de 15 meshes depuis une armature sélectionnée.
+
 ## 5.1.0 — 2026-12-31
 
 - Sélection directe d’une armature ou d’un Empty de groupe ; détection des descendants visibles et des meshes liés par modifier Armature.

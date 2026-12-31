@@ -11,3 +11,5 @@ tests/install_user/
 dist/
 .DS_Store
 Thumbs.db
+
+tests/upgrade_user/

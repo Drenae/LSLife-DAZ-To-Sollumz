@@ -16,3 +16,12 @@ BLENDER_USER_CONFIG="$PWD/tests/install_user/config" BLENDER_USER_SCRIPTS="$PWD/
 ```
 
 Tous les meshes, images et matériaux de test sont générés par Python. Les tests utilisent Blender et Cycles réels, et simulent les API spécifiques Sollumz / Windows texconv. Le test de rollback comporte volontairement une exception de collision ; le résultat attendu est ROLLBACK PASS.
+
+Mise à jour dans la même session Blender (profil de test isolé) :
+
+```sh
+mkdir -p tests/upgrade_user/config tests/upgrade_user/scripts
+BLENDER_USER_CONFIG="$PWD/tests/upgrade_user/config" BLENDER_USER_SCRIPTS="$PWD/tests/upgrade_user/scripts" blender -b -t 2 --python-exit-code 1 -P tests/run_v511_upgrade.py
+```
+
+Le test installe les ZIP historiques V5.0.0 et V5.1.0 puis V5.1.1 dans ce même processus Blender, et lance Analyze Selection et Convert to Sollumz sur une armature de 15 pièces synthétiques. Ne pas exécuter dans le profil Blender de production.
