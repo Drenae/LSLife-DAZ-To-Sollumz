@@ -1,4 +1,4 @@
-# LS Life — DAZ to Sollumz V5.1.2
+# LS Life — DAZ to Sollumz V5.1.3
 
 Addon Blender pour transformer des meshes DAZ en props statiques GTA V Legacy / FiveM.
 Le moteur V4.1 est conservé comme base. Ce premier build doit être validé
@@ -13,7 +13,7 @@ avec la version réelle de Sollumz de l'utilisateur.
 5. Dans la vue 3D, appuyer sur **N**, puis ouvrir l'onglet **LS Life**.
 6. Dans **Paths**, vérifier texconv.exe, la bibliothèque DAZ et le dossier de sortie.
 
-Après mise à jour depuis une ancienne version, vérifier la version affichée dans le panneau. En cas de moteur ancien encore chargé, sauvegarder le .blend et fermer complètement Blender avant de le relancer. La V5.1.2 recharge les sous-modules internes lors du chargement du package.
+Après mise à jour depuis une ancienne version, vérifier la version affichée dans le panneau. En cas de moteur ancien encore chargé, sauvegarder le .blend et fermer complètement Blender avant de le relancer. La V5.1.3 recharge les sous-modules internes lors du chargement du package.
 
 Addon Python classique (bl_info) pour Blender 4.3+. Il ne télécharge ni
 n'installe automatiquement Sollumz ou DirectXTex.
@@ -90,6 +90,8 @@ Le mode Statue ne produit pas un ped animé : le Drawable ne contient ni rig ni 
 
 ## Matériaux
 
+- V5.1.3 : DAZ Translucent, Flakes et Ray Clip reconnus ; Mix Shader avec couche et base communes. Les textures et masques du BSDF de base sont conservés. Une couche Ray Clip à transmission totale devient transparente (alpha 0) afin de ne pas masquer les yeux. Les lobes de diffusion, micro-reflets, réfraction et déplacement shader non exportables sont signalés ; ils ne sont pas reproduits à l’identique.
+
 - V5.1.2 : les groupes DAZ Toon Diffuse/Glossy/Light, Top Coat et Transparent
   reconnus sont traduits sur des matériaux temporaires. Les textures directes
   et les valeurs constantes sont conservées ; les expressions requises seules
@@ -160,4 +162,4 @@ Sollumz et texconv Windows ont été simulés pour les tests d'intégration;
 l'export YDR/YTD et la collision réelle dans GTA/FiveM n'ont pas été testés.
 Le propriétaire a validé le correctif de session V5.1.2 sur un personnage de
 15 meshes dans Blender 5.3.1 / Sollumz 2.9.1. L’export et le rendu en jeu
-restent à contrôler. Les données privées du personnage ne sont pas distribuées.
+restent à contrôler. Le correctif V5.1.3 a également été validé par le propriétaire sur quatre meshes et 19 matériaux, avec tests synthétiques BC1/BC3 et alpha. Les données privées du personnage ne sont pas distribuées.

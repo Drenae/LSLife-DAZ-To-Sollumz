@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.1.3 — 2026-12-31
+
+- Prise en charge des groupes DAZ Translucent, Flakes et Ray Clip reconnus ; conservation du BSDF de base et des masques d’opacité.
+- Mix Shader associant un BSDF à sa propre couche translucide, Flakes ou Top Coat : conservation de la base commune sans interrompre la conversion.
+- Ray Clip avec transmission totale : alpha zéro pour éviter les pellicules opaques devant les yeux ; géométrie et matériaux d’origine intacts.
+- Avertissement si un déplacement shader n’est pas exportable ; diffusion, reflets procéduraux et réfraction restent approximés dans GTA Legacy.
+- Correctif de session validé par le propriétaire sur son personnage à quatre meshes / 19 matériaux. Tests locaux sur graphes synthétiques, DDS BC1/BC3, alpha et régressions ; Sollumz et texconv simulés. Export et jeu non confirmés.
+
 ## 5.1.2 — 2026-12-31
 
 - Adaptation des surfaces DAZ Toon Diffuse, Toon Glossy, Toon Light, Top Coat et Transparent, sans modifier les groupes et matériaux sources.

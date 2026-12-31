@@ -3,7 +3,7 @@
 bl_info = {
     "name": "LS Life - DAZ to Sollumz",
     "author": "LS Life",
-    "version": (5, 1, 2),
+    "version": (5, 1, 3),  # Layered DAZ surface compatibility
     "blender": (4, 3, 0),
     "location": "View3D > Sidebar > LS Life",
     "description": "Conversion DAZ vers Sollumz : DDS, shaders, statues, baking et options LOD/collision",
@@ -130,7 +130,7 @@ class LSLIFE_OT_analyze(bpy.types.Operator):
         if not meshes:
             self.report({'WARNING'},"Sélectionner un mesh, une armature ou un groupe DAZ.")
             return {'CANCELLED'}
-        lines=["LS Life V5.1.2 — Analyse (lecture seule)"]
+        lines=["LS Life V5.1.3 — Analyse (lecture seule)"]
         if sources.statue:
             lines.append("Mode Statue / Groupe : pose actuelle et modifiers visibles figés sur copies séparées.")
             lines.extend(f"  Ignoré : {name} ({reason})" for name,reason in sources.skipped)

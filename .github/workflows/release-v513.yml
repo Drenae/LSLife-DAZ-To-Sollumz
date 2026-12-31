@@ -1,0 +1,55 @@
+name: Publish v5.1.3
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-v513.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-v5-1-3
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the tested archive
+        run: |
+          echo 'fee28fe9c0e2ca32eacf7b2710e1996ee1bc3621afe205e4fa18d569d5d10843  release/LSLife_DAZ_to_Sollumz_V5_1_3.zip' | sha256sum --check
+      - name: Publish the validated materials fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v5.1.3 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v5.1.3 already exists; no changes made."
+            exit 0
+          fi
+          cat > /tmp/lslife-v513-notes.md <<'NOTES'
+          ## Correction des matériaux DAZ
+          - DAZ Translucent, Flakes et Ray Clip : surfaces reconnues, BSDF de base conservé.
+          - Mix Shader avec base commune : correction des combinaisons de couches.
+          - Masque alpha des cheveux conservé ; pellicules à transmission totale rendues transparentes sans supprimer la géométrie.
+          - Les sources restent intactes et les réglages habituels sont inchangés (DDS BC1/BC3, maximum 1024 px, sortie configurable).
+
+          ## Validation
+          Correctif de session validé par le propriétaire sur son personnage à quatre meshes / 19 matériaux. Tests locaux Blender 4.3.2 : graphes synthétiques, pixels alpha BC, régressions et mise à jour du ZIP depuis V5.1.2 avec correctif de session déjà chargé. Les API Sollumz et texconv sont simulées dans les tests locaux.
+
+          La diffusion, les micro-reflets, la réfraction et le déplacement shader ne sont pas reproduits à l'identique dans GTA Legacy. Export YDR et rendu en jeu restent à vérifier.
+
+          ## Installation
+          Sauvegarder le projet, installer le ZIP ci-dessous à la place de la V5.1.2, puis fermer et relancer Blender. Le correctif de session n'est plus nécessaire. Aucune reconversion des props déjà validés n'est requise.
+          NOTES
+          gh release create v5.1.3 release/LSLife_DAZ_to_Sollumz_V5_1_3.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "LS Life — DAZ to Sollumz V5.1.3 — Matériaux DAZ" --notes-file /tmp/lslife-v513-notes.md --latest

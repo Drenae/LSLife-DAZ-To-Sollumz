@@ -20,5 +20,5 @@ def build(output: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "LSLife_DAZ_to_Sollumz_V5_1_2.zip")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist" / "LSLife_DAZ_to_Sollumz_V5_1_3.zip")
     build(parser.parse_args().output)

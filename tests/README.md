@@ -29,3 +29,5 @@ Le test installe les ZIP historiques V5.0.0 et V5.1.0 puis V5.1.1 dans ce même 
 V5.1.2 : `blender -b -t 2 --python-exit-code 1 -P tests/run_v512_materials.py` teste les groupes de surface reconnus, masques alpha, 15 pièces séparées, sources intactes et rapport de plusieurs erreurs sur des graphes de test synthétiques. Les données du personnage utilisé pour la validation privée ne sont pas incluses.
 
 Installation ZIP V5.1.1 → V5.1.2 dans le même processus, avec un profil isolé : `BLENDER_USER_CONFIG="$PWD/tests/upgrade_user/config" BLENDER_USER_SCRIPTS="$PWD/tests/upgrade_user/scripts" blender -b -t 2 --python-exit-code 1 -P tests/run_v512_install.py`.
+
+V5.1.3 : `blender -b -t 2 --python-exit-code 1 -P tests/run_v513_surfaces.py` vérifie les couches Translucent, Flakes, Ray Clip, la base commune des Mix Shader, les alpha BC et le refus des mélanges arbitraires. Mise à jour ZIP V5.1.2 → V5.1.3 : utiliser le profil isolé ci-dessus avec `tests/run_v513_install.py`.

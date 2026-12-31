@@ -31,6 +31,9 @@ def group_kind(node):
         'daz toon glossy': ('toon_glossy', {'Input','Reflection','Roughness','Normal'}, {'SHADERTORGB','BSDF_GLOSSY'}),
         'daz toon light': ('toon_light', {'Input'}, {'MIX','HUE_SAT'}),
         'daz transparent': ('transparent', {'Fac','BSDF','Color'}, {'MIX_SHADER','BSDF_TRANSPARENT'}),
+        'daz translucent': ('translucent', {'Fac','BSDF','Color','Normal'}, {'MIX_SHADER','BSDF_TRANSLUCENT'}),
+        'daz flakes': ('flakes', {'Fac','BSDF','Color','Roughness','Strength','Distance','Scale','From Min','Normal'}, {'MIX_SHADER','BSDF_GLOSSY','TEX_NOISE','BUMP'}),
+        'daz ray clip': ('ray_clip', {'Shader','Color'}, {'MIX_SHADER','BSDF_TRANSPARENT','LIGHT_PATH'}),
     }
     entry = names.get(name)
     if entry:
@@ -135,6 +138,30 @@ def normalize(core, mat):
             bs = convert(origin(node.inputs['BSDF']),depth+1)
             core.warn(f'{mat.name}: DAZ Top Coat -> diffuse, specular et relief du BSDF de base ; couche Fresnel séparée non reproductible dans GTA Legacy.')
             return bs
+        if kind in {'translucent', 'flakes'}:
+            # These are layered scattering/reflection lobes, not cutout masks.
+            # Preserve the underlying surface and all of its maps. In particular,
+            # do not confuse translucency on cloth/skin/hair with transparency.
+            bs = convert(origin(node.inputs['BSDF']),depth+1)
+            effect = ('diffusion de la lumière à travers la matière'
+                      if kind == 'translucent' else 'micro-reflets procéduraux des paillettes')
+            core.warn(f'{mat.name}: {node.node_tree.name} -> BSDF de base conservé ; {effect} non reproductible dans GTA Legacy.')
+            return bs
+        if kind == 'ray_clip':
+            bs = convert(origin(node.inputs['Shader']),depth+1)
+            trans = bs.inputs.get('Transmission Weight')
+            if trans is not None and not trans.is_linked and trans.default_value >= .999:
+                # A fully transmissive lens/moisture film must not become an
+                # opaque white overlay. Keep its slot and geometry, alpha 0.
+                alpha = bs.inputs['Alpha']
+                for link in list(alpha.links):
+                    tree.links.remove(link)
+                alpha.default_value = 0
+                trans.default_value = 0
+                core.warn(f'{mat.name}: DAZ Ray Clip avec transmission totale -> alpha 0 ; géométrie conservée, réfraction et reflet de la pellicule non reproduits.')
+            else:
+                core.warn(f'{mat.name}: DAZ Ray Clip -> BSDF de base conservé ; visibilité selon les rayons non reproductible dans GTA Legacy.')
+            return bs
         if kind == 'toon_diffuse':
             bs = principled()
             assign(tree,bs.inputs['Base Color'],node.inputs['Color'])
@@ -181,6 +208,16 @@ def normalize(core, mat):
         if node.type == 'MIX_SHADER':
             a,b = origin(node.inputs[1]),origin(node.inputs[2])
             if a is not None and b is not None:
+                # Diffeomorphic can mix a translucent wrapper with its *own*
+                # underlying opaque BSDF using metallic as the mixer. Both
+                # reduce to the same closure once the scattering lobe is omitted.
+                # Only collapse when the actual linked output is identical.
+                for wrapped, other in ((a,b),(b,a)):
+                    if group_kind(wrapped.node) in {'translucent', 'flakes', 'coat'}:
+                        base = origin(wrapped.node.inputs['BSDF'])
+                        if base is not None and base.as_pointer() == other.as_pointer():
+                            core.warn(f'{mat.name}: Mix Shader avec deux branches du même BSDF -> conservation des textures du BSDF de base.')
+                            return convert(wrapped,depth+1)
                 at,bt=a.node.type=='BSDF_TRANSPARENT',b.node.type=='BSDF_TRANSPARENT'
                 if at and bt:
                     return transparent()
@@ -191,4 +228,8 @@ def normalize(core, mat):
 
     bs = convert(s)
     tree.links.new(bs.outputs[0],output.inputs['Surface'])
+    displacement = output.inputs.get('Displacement')
+    if displacement and displacement.is_linked:
+        core.warn(f'{mat.name}: déplacement shader non exporté ; géométrie évaluée et relief du BSDF conservés.')
+
     return copy, True
