@@ -1,0 +1,48 @@
+name: Publish v5.1.1 pre-release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-v511.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-v5-1-1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5ee32addec433427c032943bef508488425f2812
+          persist-credentials: false
+      - name: Verify the tested archive
+        run: |
+          echo 'c85bacb2fa29153984043550052ab5176efb92a2899aba0766485a7ae2641976  release/LSLife_DAZ_to_Sollumz_V5_1_1.zip' | sha256sum --check
+      - name: Publish the upgrade fix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v5.1.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v5.1.1 already exists; no changes made."
+            exit 0
+          fi
+          cat > /tmp/lslife-v511-notes.md <<'NOTES'
+          ## Correctif de mise à jour
+          Une installation de la V5.1.0 par-dessus la V5.0.0 pouvait conserver l'ancien moteur Python dans Blender : le panneau détectait les meshes mais Convert to Sollumz refusait l'armature. La V5.1.1 recharge les dépendances internes à l'import, vérifie la version du moteur et affiche la version du panneau.
+
+          Installation : sauvegarder le projet, installer **LSLife_DAZ_to_Sollumz_V5_1_1.zip**, puis fermer complètement Blender et le relancer pour repartir d'une session propre. Sélectionner l'armature et convertir normalement.
+
+          Tests dans Blender 4.3.2 : reproduction du cache V5.0/V5.1, mise à jour 5.1.1 dans le même processus, conversion UI de 15 meshes sur une armature, tests de régression V5.0/V5.1. Sollumz et texconv simulés ; modèle utilisateur et export réel à valider.
+          NOTES
+          gh release create v5.1.1 release/LSLife_DAZ_to_Sollumz_V5_1_1.zip --repo "$GITHUB_REPOSITORY" --target 5ee32addec433427c032943bef508488425f2812 --title "LS Life — DAZ to Sollumz V5.1.1 — Correctif de mise à jour" --notes-file /tmp/lslife-v511-notes.md --prerelease
