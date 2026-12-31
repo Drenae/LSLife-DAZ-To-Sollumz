@@ -1,4 +1,4 @@
-# LS Life — DAZ to Sollumz V5.0.0
+# LS Life — DAZ to Sollumz V5.1.0
 
 Addon Blender pour transformer des meshes DAZ en props statiques GTA V Legacy / FiveM.
 Le moteur V4.1 est conservé comme base. Ce premier build doit être validé
@@ -39,7 +39,7 @@ Le profil RGBA 32-bit évite la compression BC, mais reste quantifié en 8 bits.
 
 ## Conversion
 
-Sauvegarder le .blend. Sélectionner uniquement les meshes DAZ (Object Mode).
+Sauvegarder le .blend. Sélectionner un ou plusieurs meshes DAZ, une armature ou un Empty de groupe (Object Mode).
 Renseigner éventuellement Drawable Name et Material Prefix. Laisser vide pour
 le nom automatique. Cliquer **Analyze Selection** pour un diagnostic rapide en
 lecture seule, puis **Convert to Sollumz**.
@@ -56,6 +56,35 @@ Les fichiers DDS de diagnostic sont conservés si un run échoue; les nouvelles
 données Blender sont supprimées. Les anciennes conversions demeurent intactes.
 Ctrl+Z ne supprime pas les fichiers écrits sur disque. Ne pas supprimer les DDS
 externes tant que le .blend ou un export les utilise.
+
+## Mode Statue / Groupe (V5.1)
+
+Pour un personnage DAZ complet destiné à servir de statue, figurine ou mannequin :
+
+1. Placer et poser le personnage dans Blender, puis revenir en **Object Mode**.
+2. Sélectionner son armature (ou l'Empty qui contient tout le personnage).
+   Inutile de sélectionner tous les enfants ou de faire Ctrl+J.
+3. Le panneau LS Life indique **Statue / Group • current pose** et le nombre de meshes détectés.
+4. Saisir éventuellement **Drawable Name** (ex. `lslife_prop_nami_statue`) et **Material Prefix** (ex. `nami`).
+5. Cliquer **Analyze Selection**, puis **Convert to Sollumz**.
+6. Comparer le résultat à la pose source, et exporter le Drawable avec Sollumz.
+
+Le mode récupère les descendants visibles et les pièces associées aux armatures
+par un modifier Armature, même si elles ne sont pas parentées. Les objets de
+contrôle (custom shapes) et les meshes masqués sont ignorés automatiquement ;
+ils peuvent être sélectionnés explicitement au besoin.
+Chaque partie devient un Drawable Model High indépendant, avec sa propre
+géométrie évaluée, ses UV et ses slots de matériaux. La pose, les shape keys
+et les modifiers actifs dans la vue sont figés **sur les copies**. Une subdivision
+active peut donc augmenter le nombre de vertices ; aucune décimation ou fusion
+n'est appliquée au High. L'échelle et les positions relatives sont conservées.
+L'origine du Drawable est celle de l'armature ou du groupe actif.
+
+L'original conserve son armature, sa pose, ses modifiers, ses morphs et ses
+matériaux. Avec **Hide Original Objects**, seuls les objets sources convertis
+et leurs groupes/armatures sont masqués dans la vue ; ils ne sont pas supprimés.
+Les meshes sélectionnés seuls gardent la protection V5.0 **Freeze Evaluated Mesh**.
+Le mode Statue ne produit pas un ped animé : le Drawable ne contient ni rig ni animation.
 
 ## Matériaux
 
@@ -112,7 +141,7 @@ externes tant que le .blend ou un export les utilise.
 
 ## Vérification de cette version
 
-Tests locaux exécutés dans Blender 4.3.2 : installation/activation de l'addon,
+Tests locaux exécutés dans Blender 4.3.2 : mode Statue (armature, pose, morphs, subdivisions, meshes distincts, matériaux, UV, transformations, sélection et rollback), installation/activation de l'addon,
 scènes et matériaux de test, baking réel Cycles (couleur, HDR émission,
 normale et plusieurs slots), géométrie/UV, répétition des conversions,
 lecture de DDS via Blender, déduplication, transparence, rapports et rollback.

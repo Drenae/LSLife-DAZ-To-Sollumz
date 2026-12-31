@@ -3,10 +3,10 @@
 bl_info = {
     "name": "LS Life - DAZ to Sollumz",
     "author": "LS Life",
-    "version": (5, 0, 0),
+    "version": (5, 1, 0),
     "blender": (4, 3, 0),
     "location": "View3D > Sidebar > LS Life",
-    "description": "Conversion DAZ vers Sollumz : DDS, shaders, baking et options LOD/collision",
+    "description": "Conversion DAZ vers Sollumz : DDS, shaders, statues, baking et options LOD/collision",
     "category": "Object",
 }
 
@@ -14,11 +14,11 @@ import bpy
 import traceback
 from pathlib import Path
 from bpy.props import BoolProperty, EnumProperty, FloatProperty, IntProperty, PointerProperty, StringProperty
-from . import core, baking, advanced
+from . import core, baking, advanced, selection
 
 
 class LSLIFE_PG_settings(bpy.types.PropertyGroup):
-    prop_name: StringProperty(name="Drawable Name",description="Vide : nom de l'objet actif (préfixé lslife_prop_ si nécessaire)")
+    prop_name: StringProperty(name="Drawable Name",description="Vide : nom du mesh, de l'armature ou du groupe actif (préfixé lslife_prop_ si nécessaire)")
     material_prefix: StringProperty(name="Material Prefix",description="Vide : déduit automatiquement du nom du prop")
     output_dir: StringProperty(name="Output Directory",subtype='DIR_PATH',default=r"E:\Blender\DAZ_Sollumz")
     texconv: StringProperty(name="texconv.exe",subtype='FILE_PATH',default=r"C:\Tools\DirectXTex\texconv.exe")
@@ -42,7 +42,7 @@ class LSLIFE_PG_settings(bpy.types.PropertyGroup):
     flip_green: BoolProperty(name="Flip Normal Green",default=False)
     dedup_dds: BoolProperty(name="Reuse Identical DDS",description="Réutilise les fichiers strictement identiques dans cette conversion",default=True)
     dedup_mats: BoolProperty(name="Reuse Equivalent Materials",description="Même images/paramètres, noms différents; conserve les slots",default=False)
-    freeze_modifiers: BoolProperty(name="Freeze Evaluated Mesh",description="Autorise exceptionnellement les modifications du mesh sur la copie",default=False)
+    freeze_modifiers: BoolProperty(name="Freeze Evaluated Mesh",description="Pour les meshes sélectionnés seuls. Armatures/groupes figés automatiquement sans modifier les sources",default=False)
     lods: BoolProperty(name="Generate Medium / Low LOD",description="Décimation sur copies distinctes du High",default=False)
     medium: FloatProperty(name="Medium Ratio",default=.5,min=.05,max=.99,subtype='FACTOR')
     low: FloatProperty(name="Low Ratio",default=.2,min=.01,max=.98,subtype='FACTOR')
@@ -87,7 +87,7 @@ def bind_settings(s):
 
 
 def selected_sources(context):
-    return [o for o in context.selected_objects if o.type=="MESH"]
+    return selection.collect(context).meshes
 
 
 class LSLIFE_OT_analyze(bpy.types.Operator):
@@ -98,11 +98,15 @@ class LSLIFE_OT_analyze(bpy.types.Operator):
     def execute(self,context):
         s=context.scene.lslife_daz_settings
         bind_settings(s)
-        meshes=selected_sources(context)
+        sources=selection.collect(context)
+        meshes=sources.meshes
         if not meshes:
-            self.report({'WARNING'},"Sélectionner un ou plusieurs meshes DAZ.")
+            self.report({'WARNING'},"Sélectionner un mesh, une armature ou un groupe DAZ.")
             return {'CANCELLED'}
-        lines=["LS Life V5 — Analyse (lecture seule)"]
+        lines=["LS Life V5.1 — Analyse (lecture seule)"]
+        if sources.statue:
+            lines.append("Mode Statue / Groupe : pose actuelle et modifiers visibles figés sur copies séparées.")
+            lines.extend(f"  Ignoré : {name} ({reason})" for name,reason in sources.skipped)
         errors=[]
         try: core.find_api()
         except Exception as e: errors.append(str(e))
@@ -113,7 +117,9 @@ class LSLIFE_OT_analyze(bpy.types.Operator):
             lines.append(f"{o.name}: {len(o.data.vertices)} vertices | {len(o.data.polygons)} faces | {len(o.data.uv_layers)} UV")
             if str(getattr(o,"sollum_type","")).lower().endswith(("drawable","drawable_model")):
                 errors.append(o.name+": déjà converti en Sollumz.")
-            if o.modifiers or o.data.shape_keys: lines.append("  Modificateurs/shape keys : contrôle de géométrie à la conversion.")
+            if o in sources.grouped_meshes:
+                lines.append("  Copie évaluée (pose, morphs et modifiers actifs).")
+            elif o.modifiers or o.data.shape_keys: lines.append("  Modificateurs/shape keys : contrôle de géométrie à la conversion.")
             for slot in o.material_slots:
                 m=slot.material
                 if not m or m in mats:continue
@@ -134,7 +140,7 @@ class LSLIFE_OT_analyze(bpy.types.Operator):
         lines.append(f"Total : {len(meshes)} meshes, {len(mats)} matériaux, {len(images)} images distinctes.")
         if errors: lines.extend(["ATTENTION : "+e for e in errors])
         print("\n".join(lines),flush=True)
-        s.last_status=f"{len(meshes)} mesh(es), {len(mats)} matériaux, {len(images)} images."
+        s.last_status=("Statue : " if sources.statue else "")+f"{len(meshes)} mesh(es), {len(mats)} matériaux, {len(images)} images."
         if errors:
             s.last_status+=" "+errors[0]
             self.report({'WARNING'},errors[0])
@@ -164,7 +170,7 @@ class LSLIFE_OT_convert(bpy.types.Operator):
             context.window_manager.progress_update(10)
             r=core.main()
             s.last_folder=r.get("folder","");s.last_report=r.get("report","")
-            s.last_status=f"{r['materials']} matériel(s), {r['dds_count']} DDS, {r['dds_mib']} Mio | {r['warnings']} avertissement(s)."
+            s.last_status=f"{r['mesh_count']} mesh(es), {r['materials']} matériau(x), {r['dds_count']} DDS, {r['dds_mib']} Mio | {r['warnings']} avertissement(s)."
             context.window_manager.progress_update(100)
             self.report({'INFO'},"Conversion réussie. "+s.last_status)
             return {'FINISHED'}
@@ -209,8 +215,14 @@ class LSLIFE_PT_main(bpy.types.Panel):
     def draw(self,context):
         l=self.layout; s=context.scene.lslife_daz_settings
         l.label(text="Static props • GTA V / FiveM",icon='OBJECT_DATA')
-        n=len(selected_sources(context))
-        l.label(text=f"{n} mesh(es) selected")
+        sources=selection.collect(context)
+        n=len(sources.meshes)
+        l.label(text=f"{n} mesh(es) detected" if sources.statue else f"{n} mesh(es) selected")
+        if sources.statue:
+            l.label(text="Statue / Group • current pose",icon='ARMATURE_DATA')
+            l.label(text="Separate meshes • one Drawable")
+        elif not n:
+            l.label(text="Select a mesh or armature",icon='INFO')
         l.prop(s,"prop_name");l.prop(s,"material_prefix")
         l.operator("lslife_daz.analyze",icon='VIEWZOOM')
         row=l.row();row.scale_y=1.5

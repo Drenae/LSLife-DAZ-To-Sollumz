@@ -35,7 +35,7 @@ import tempfile
 import traceback
 import unicodedata
 import hashlib
-from . import advanced, geometry
+from . import advanced, geometry, selection
 from mathutils import Matrix
 
 # ========================= REGLAGES =========================
@@ -1109,24 +1109,41 @@ def prepare_attributes(mesh,mh):
     mesh.update()
 
 
-def choose_mesh(source,depsgraph):
+def choose_mesh(source,depsgraph,freeze_group=False):
+    """Snapshot geometry, evaluated material slots and world transform.
+    Group/armature selections intentionally freeze the current evaluated pose;
+    standalone meshes still use the strict V5.0 guard for changed geometry.
+    """
     before=mesh_fingerprint(source.data)
-    needs_eval=bool(source.modifiers or source.data.shape_keys)
+    evaluated=source.evaluated_get(depsgraph)
+    world=evaluated.matrix_world.copy()
+    needs_eval=freeze_group or bool(source.modifiers or source.data.shape_keys)
     if needs_eval:
-        evaluated=source.evaluated_get(depsgraph)
         mesh=bpy.data.meshes.new_from_object(evaluated,preserve_all_data_layers=True,depsgraph=depsgraph)
         CREATED_MESHES.append(mesh)
         after=mesh_fingerprint(mesh)
-        if not same_geometry(before,after) or before[3].keys()!=after[3].keys() or any(not np.array_equal(a,after[3][k]) for k,a in before[3].items()):
-            require(FREEZE_MODIFIERS, f"{source.name}: modifiers/pose modifient le mesh. Active FREEZE_MODIFIERS=True pour figer l'apparence (le nombre de vertices peut changer).")
-            warn(f"{source.name}: geometrie evaluee figee.")
-            return mesh
+        changed=not same_geometry(before,after) or before[3].keys()!=after[3].keys() or any(
+            not np.array_equal(a,after[3][k]) for k,a in before[3].items())
+        if freeze_group or changed:
+            require(freeze_group or FREEZE_MODIFIERS,
+                    f"{source.name}: modifiers/pose modifient le mesh. Active Freeze Evaluated Mesh ou sélectionne l'armature.")
+            require(len(mesh.vertices)>0 and len(mesh.polygons)>0,
+                    f"{source.name}: le mesh évalué est vide ; vérifier les modifiers/visibilité.")
+            if freeze_group:
+                say(f"  {source.name}: instantané évalué (pose/morphs/modifiers), "
+                    f"{len(source.data.vertices)} -> {len(mesh.vertices)} vertices, "
+                    f"{len(source.data.polygons)} -> {len(mesh.polygons)} faces.")
+                if not all(np.array_equal(a,b) for a,b in zip(before[1:3],after[1:3])) or len(before[0])!=len(after[0]):
+                    warn(f"{source.name}: topologie évaluée différente de la base (modifiers actifs) ; High conserve le résultat visible.")
+            else:
+                warn(f"{source.name}: geometrie evaluee figee.")
+            materials=[s.material for s in evaluated.material_slots] or [None]
+            return mesh,materials,world
         CREATED_MESHES.remove(mesh)
         bpy.data.meshes.remove(mesh)
     mesh=source.data.copy()
     CREATED_MESHES.append(mesh)
-    # Supprimer les shape keys inactives uniquement sur une copie d'objet si besoin.
-    return mesh
+    return mesh,[s.material for s in source.material_slots] or [None],world
 
 
 def select_only(objs,active):
@@ -1150,11 +1167,11 @@ def main():
     require(not GEN_LODS or 0<LOW_RATIO<MEDIUM_RATIO<1,"Ratios LOD invalides.")
     require(TEXCONV.is_file(),f"texconv.exe introuvable : {TEXCONV}")
     selected=list(bpy.context.selected_objects)
-    meshes=[o for o in selected if o.type=="MESH"]
-    require(meshes,"Selectionne un ou plusieurs meshes DAZ en Object Mode.")
-    active=bpy.context.active_object
-    if active not in meshes:
-        active=meshes[0]
+    original_active=bpy.context.view_layer.objects.active
+    sources=selection.collect(bpy.context)
+    meshes=sources.meshes
+    require(meshes,"Sélectionne un mesh, une armature ou un groupe DAZ en Object Mode.")
+    active=sources.anchor
     sm,props,dh,mh=find_api()
     for ob in meshes:
         require(not str(getattr(ob,"sollum_type","")).lower().endswith(("drawable","drawable_model")),
@@ -1171,22 +1188,32 @@ def main():
     out=run_dir/"textures"
     out.mkdir(parents=True,exist_ok=False)
     LAST_RESULT.update(folder=str(out),report=str(run_dir/"conversion_log.txt"),success=False)
-    originals_visible={o:o.hide_get() for o in meshes}
+    originals_visible={o:o.hide_get() for o in set(meshes)|set(sources.roots)}
     depsgraph=bpy.context.evaluated_depsgraph_get()
     parent=None
     try:
-        say(f"DAZ vers Sollumz V5 | Prop : {name} | {len(meshes)} mesh(es) | {DDS_MODE} | taille max = {MAX_TEXTURE_SIZE or 'native'}")
+        say(f"DAZ vers Sollumz V5.1 | Prop : {name} | {len(meshes)} mesh(es) | {DDS_MODE} | taille max = {MAX_TEXTURE_SIZE or 'native'}")
+        if sources.statue:
+            say("Mode Statue/Groupe : pose actuelle figée, meshes distincts, aucun rig ni animation exportés.")
+            for skipped,reason in sources.skipped:
+                say(f"  Ignoré : {skipped} ({reason})")
+        # Snapshot all parts in the same evaluated scene before any baking.
+        bpy.context.view_layer.update()
+        depsgraph=bpy.context.evaluated_depsgraph_get()
+        anchor_world=active.evaluated_get(depsgraph).matrix_world.copy()
+        snapshots=[]
+        for source in meshes:
+            mesh,materials,world=choose_mesh(source,depsgraph,source in sources.grouped_meshes)
+            snapshots.append((source,mesh,materials,world))
         tasks=[]
         # Analyse complete avant de creer le Drawable.
-        for source in meshes:
-            mesh=choose_mesh(source,depsgraph)
-            materials=[s.material for s in source.material_slots] or [None]
+        for source,mesh,materials,world in snapshots:
             plans=[advanced.inspect(sys.modules[__name__],mat,mesh,source,i) for i,mat in enumerate(materials)]
             for plan in plans:
                 say(f"{source.name} / {plan['label']}: " + ", ".join(f"{r}={src_image(p).name}" for r,p in plan["maps"].items()))
                 for pair in plan["maps"].values():
                     image_shape(pair)
-            tasks.append((source,mesh,plans,mesh_fingerprint(mesh),source.matrix_world.copy()))
+            tasks.append((source,mesh,plans,mesh_fingerprint(mesh),world))
         col=bpy.data.collections.new(name+"_SOLLUMZ")
         CREATED_COLLECTIONS.append(col)
         bpy.context.scene.collection.children.link(col)
@@ -1196,19 +1223,30 @@ def main():
         parent.sollum_type=props.SollumType.DRAWABLE
         parent.empty_display_type="PLAIN_AXES"
         # Origine du prop = origine du mesh actif ; pas de translation de la scene.
-        parent.matrix_world=Matrix.Translation(active.matrix_world.translation)
+        parent.matrix_world=Matrix.Translation(anchor_world.translation)
         bpy.context.view_layer.update()
         name_asset=compact_asset(MATERIAL_PREFIX or name)
         occupied_mats, occupied_imgs=used_names()
         model_cache={}
         generated_models=[]
         for index,(source,mesh,plans,before,world) in enumerate(tasks,1):
-            model=bpy.data.objects.new(f"{name}.model" + (f"_{index:02}" if len(tasks)>1 else ""),mesh)
+            model_name=f"{name}.model" + (f"_{index:02}" if len(tasks)>1 else "")
+            if sources.statue:
+                model_name=f"{name[:30]}.model_{index:02}_{safe_name(source.name,20)}"
+            model=bpy.data.objects.new(model_name,mesh)
             CREATED_OBJECTS.append(model)
             generated_models.append(model)
             col.objects.link(model)
             model.parent=parent
             model.matrix_world=world
+            # Some bone-parented objects have affine shear. Preserve the full
+            # world matrix on the copy, rather than silently decomposing it.
+            bpy.context.view_layer.update()
+            if sources.statue and not np.allclose(np.array(model.matrix_world),np.array(world),atol=1e-5):
+                model.matrix_basis=Matrix.Identity(4)
+                model.matrix_parent_inverse=parent.matrix_world.inverted() @ world
+                bpy.context.view_layer.update()
+                warn(f"{model.name}: transformation affine conservée ; vérifier à l'export.")
             # Retenir les index de materiaux, meme si plusieurs slots utilisent la meme map.
             face_ids=np.array([p.material_index for p in mesh.polygons],dtype=np.int32)
             # Supprimer le rig/shape keys inactifs sur la copie uniquement.
@@ -1259,7 +1297,7 @@ def main():
                  "Tester dans CodeWalker/FiveM ; DDS_MODE='BC' ou EMBED_TEXTURES=False + YTD si necessaire. "
                  "Reduire MAX_TEXTURE_SIZE pour des props decoratifs si necessaire.")
         if HIDE_ORIGINALS:
-            for source in meshes:
+            for source in originals_visible:
                 source.hide_set(True)
         select_only([parent],parent)
         say("CONVERSION TERMINEE. Drawable High selectionne, pret pour verification/export Gen8.")
@@ -1271,7 +1309,7 @@ def main():
             tri=len(model.data.loop_triangles)
             if tri>30000:
                 warn(f"{model.name}: {tri:,} triangles High ; vérifier coût de streaming/LOD.")
-        LAST_RESULT.update(success=True,drawable=parent.name,materials=len(model_cache),dds_count=len(list(out.glob("*.dds"))),
+        LAST_RESULT.update(success=True,drawable=parent.name,mesh_count=len(generated_models),statue=sources.statue,materials=len(model_cache),dds_count=len(list(out.glob("*.dds"))),
                            dds_mib=round(dds_mib,2),warnings=len(WARNINGS))
         say(f"Avertissements : {len(WARNINGS)}")
     except Exception:
@@ -1296,7 +1334,7 @@ def main():
             bpy.data.collections.remove(col)
         for ob,hidden in originals_visible.items():
             ob.hide_set(hidden)
-        select_only(selected,active)
+        select_only(selected,original_active)
         raise
     finally:
         cleanup_temporaries()

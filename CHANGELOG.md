@@ -1,5 +1,14 @@
 # Changelog
 
+## 5.1.0 — 2026-12-31
+
+- Sélection directe d’une armature ou d’un Empty de groupe ; détection des descendants visibles et des meshes liés par modifier Armature.
+- Mode Statue : instantané de la pose actuelle, des morphs et des modifiers sur des meshes indépendants sous un seul Drawable.
+- Exclusion des meshes cachés et des custom shapes du rig ; déduplication de la sélection.
+- Conservation de l’origine du groupe, des transformations, des UV et des matériaux évalués (dont overrides de slots).
+- Panneau et analyse adaptés au nombre de pièces détectées ; noms des modèles lisibles et rollback de la sélection d’origine.
+- Tests Blender 4.3.2 sur un personnage synthétique ; Sollumz et texconv simulés. Validation Nami / export en jeu à effectuer.
+
 ## 5.0.0 — 2026-12-30
 
 Première release GitHub de l'addon LS Life — DAZ to Sollumz.

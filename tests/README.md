@@ -6,6 +6,7 @@ Exécuter depuis la racine du dépôt, sur Linux, avec Blender 4.3+ et Python 3 
 - `blender -b -t 2 -P tests/run_v5.py`
 - `blender -b -t 2 -P tests/run_v5_geometry.py`
 - `blender -b -t 2 -P tests/run_v5_legacy.py`
+- `blender -b -t 2 --python-exit-code 1 -P tests/run_v51_statue.py` (rig, pose/morph, pièces séparées, UV, matériaux, rollback)
 
 Test d'installation du ZIP dans un profil de test (n'altère pas les préférences normales) :
 
