@@ -1,0 +1,56 @@
+name: Publish v5.1.0 pre-release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-v51.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-v5-1-0
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e595e4ad094c34b57baabdcf7d1cccd0f3089cbe
+          persist-credentials: false
+      - name: Verify the tested archive
+        run: |
+          echo '16940273bde493df2e140ee094e57608e3aed35da97caeceaf6cdb235e429028  release/LSLife_DAZ_to_Sollumz_V5_1.zip' | sha256sum --check
+      - name: Publish the Statue update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v5.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release v5.1.0 already exists; no changes made."
+            exit 0
+          fi
+          cat > /tmp/lslife-v51-notes.md <<'NOTES'
+          ## Mode Statue / Groupe
+          - Sélectionner directement une armature ou un Empty de groupe en Object Mode.
+          - Détection des meshes visibles, des vêtements détachés et des pièces liées au rig.
+          - Pose, morphs et modifiers actifs figés sur copies ; aucun Ctrl+J ni décimation du High.
+          - Un Drawable et un Drawable Model indépendant par pièce, avec UV, matériaux et transformations conservés sur les copies.
+          - Originaux conservés, rollback, outils de textures et réglages V5.0 inchangés.
+
+          ## Installation
+          Télécharger **LSLife_DAZ_to_Sollumz_V5_1.zip**, puis Blender > Edit > Preferences > Add-ons > Install from Disk.
+          Dans l'onglet LS Life, sélectionner l'armature et cliquer Analyze Selection puis Convert to Sollumz.
+
+          Tests synthétiques avec Blender 4.3.2 et Cycles réels : rig, pose, morphs, subdivisions, groupes, UV, matériaux, rollback et installation. Sollumz/DirectXTex simulés ; rendu et export du vrai personnage à valider dans la configuration de l'utilisateur.
+
+          Pré-release de validation : v5.0.0 reste la version stable.
+          NOTES
+          gh release create v5.1.0 release/LSLife_DAZ_to_Sollumz_V5_1.zip --repo "$GITHUB_REPOSITORY" --target e595e4ad094c34b57baabdcf7d1cccd0f3089cbe --title "LS Life — DAZ to Sollumz V5.1.0 — Statue" --notes-file /tmp/lslife-v51-notes.md --prerelease
